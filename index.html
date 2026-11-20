@@ -346,7 +346,7 @@ function getDay(S,p,ds){const k=cycleOf(S,p,parseD(ds));const c=S.cycles[k];retu
 function meDay(S,e,sal){const h=sal/240,d=sal/30,c=cfg(S,'me');
   if(!e)return null;
   if(e.s==='work'){const o=+e.ot||0;return {otPay:o*h*1.5,meal:(+c.lunch||0)+(o>0?(+c.otMeal||0):0),hours:o,otDays:o>0?1:0,otH:o,holDays:0,h3:0}}
-  if(e.s==='hol'){const o=+e.ot||0;return {otPay:d+o*h*3,meal:o>0?(+c.otMeal||0):0,hours:8+o,otDays:0,otH:0,holDays:1,h3:o}}
+  if(e.s==='hol'){const o=+e.ot||0;return {otPay:d+o*h*3,meal:(+c.lunch||0)+(o>0?(+c.otMeal||0):0),hours:8+o,otDays:0,otH:0,holDays:1,h3:o}}
   return {otPay:0,meal:0,hours:0,otDays:0,otH:0,holDays:0,h3:0}}
 function meCounts(S,k){const c=S.cycles[k];if(!c)return null;
   const ds=datesIn(S,k);let wd=0,od=0;for(const x of ds){if(isOffDay(S,'me',x))od++;else wd++}
@@ -361,7 +361,7 @@ function meStats(S,curKey){let wd=0,od=0,otDays=0,otH=0,hol=0,h3=0,n=0;
   if(!wd)return {pOt:0.8,avgOt:2.5,pHol:0.35,avgH3:0.5};
   return {pOt:otDays/wd,avgOt:otDays?otH/otDays:2.5,pHol:od?hol/od:0,avgH3:hol?h3/hol:0}}
 function meExpected(S,ds,sal,st,f){const h=sal/240,d=sal/30,c=cfg(S,'me');
-  if(isOffDay(S,'me',ds)){const p=st.pHol*f;return {otPay:p*(d+st.avgH3*h*3),meal:p*Math.min(1,st.avgH3/2.5)*(+c.otMeal||0),hours:p*(8+st.avgH3),likely:p>=0.5?'hol':null}}
+  if(isOffDay(S,'me',ds)){const p=st.pHol*f;return {otPay:p*(d+st.avgH3*h*3),meal:p*((+c.lunch||0)+Math.min(1,st.avgH3/2.5)*(+c.otMeal||0)),hours:p*(8+st.avgH3),likely:p>=0.5?'hol':null}}
   const p=Math.min(1,st.pOt*f);return {otPay:p*st.avgOt*h*1.5,meal:(+c.lunch||0)+p*(+c.otMeal||0),hours:p*st.avgOt,likely:st.pOt>=0.5?st.avgOt:null}}
 function meCycleBase(S,k,todayStr,f){
   const c=S.cycles[k]||{},set=cfg(S,'me'),sal=salaryFor(S,k);
@@ -369,14 +369,14 @@ function meCycleBase(S,k,todayStr,f){
   if(c.slip&&c.slip.gross){const s=c.slip;return Object.assign(base,{src:'slip',salary:+s.salary||sal,travel:+s.travel||0,otPay:+s.ot||0,meal:+s.meal||0,other:(+s.gross||0)-(+s.salary||0)-(+s.travel||0)-(+s.ot||0)-(+s.meal||0),gross:+s.gross,otActual:+s.ot||0,otExp:0,hours:c.actual?(c.actual.otHours+c.actual.holDays*8+(c.actual.h3||0)):null,hoursExp:0})}
   if(c.actual){const a=c.actual;const gross=a.salary+a.travel+a.otPay+a.meal;return Object.assign(base,{src:'file',salary:a.salary,travel:a.travel,otPay:a.otPay,meal:a.meal,other:0,gross,otActual:a.otPay,otExp:0,hours:a.otHours+a.holDays*8+(a.h3||0),hoursExp:0})}
   const st=meStats(S,k);let otA=0,otE=0,mealA=0,mealE=0,hA=0,hE=0,logged=0;
-  const lk=Object.keys(c.days||{}).sort();const last=lk[lk.length-1]||'';
+  const lk=Object.keys(c.days||{}).sort();const last=lk[lk.length-1]||'';const closed=lk.length>0&&datesIn(S,k).slice(-1)[0]<todayStr;
   for(const ds of datesIn(S,k)){const e=c.days&&c.days[ds];
     if(e){const r=meDay(S,e,sal);otA+=r.otPay;mealA+=r.meal;hA+=r.hours;logged++}
-    else if(ds<=last&&isOffDay(S,'me',ds)){/* past day off, not worked */}
+    else if(closed||(ds<=last&&isOffDay(S,'me',ds))){/* closed cycle or past day off: not worked */}
     else{const r=meExpected(S,ds,sal,st,f);otE+=r.otPay;mealE+=r.meal;hE+=r.hours}}
   const adj=0;
   const otPay=otA+otE,meal=mealA+mealE+adj;
-  return Object.assign(base,{src:logged?'mixed':'forecast',otPay,meal,other:0,gross:sal+set.travel+otPay+meal,otActual:otA,otExp:otE,hours:hA,hoursExp:hE,logged})}
+  return Object.assign(base,{src:logged?'mixed':'forecast',otPay,meal,other:0,gross:sal+set.travel+otPay+meal,otActual:otA,otExp:otE,hours:hA,hoursExp:hE,logged,ended:closed})}
 function thTax(n){const b=[[150000,0],[300000,.05],[500000,.10],[750000,.15],[1000000,.20],[2000000,.25],[5000000,.30],[Infinity,.35]];let t=0,prev=0;for(const [cap,r] of b){if(n>prev)t+=(Math.min(n,cap)-prev)*r;prev=cap}return t}
 function meYear(S,y,todayStr,scn){
   const f=SCN[scn||'mid'],set=cfg(S,'me');
@@ -418,9 +418,10 @@ function ptStats(S,curKey){const SO=cfg(S,'partner').satOff||[];const by=Array.f
 function ptCycle(S,k,todayStr,f){
   const c=S.cycles[k]||{},set=cfg(S,'partner'),st=ptStats(S,k),hm=holMap(S,'partner'),al=set.travel+set.meal+set.skill,h=set.wage/8;
   let wageA=0,wageE=0,otA=0,otE=0,alA=0,alE=0,hA=0,hE=0,baseA=0,baseE=0,daysA=0,daysE=0,logged=0,lost=false;
-  const lk=Object.keys(c.days||{}).sort();const last=lk[lk.length-1]||'';
+  const lk=Object.keys(c.days||{}).sort();const last=lk[lk.length-1]||'';const closed=lk.length>0&&datesIn(S,k).slice(-1)[0]<todayStr;
   for(const ds of datesIn(S,k)){const e=c.days&&c.days[ds];
     if(!e&&ds<=last&&!hm[ds]&&st.p[parseD(ds).getDay()]<0.5)continue;
+    if(!e&&closed&&!hm[ds])continue;
     if(e){const r=ptDay(S,e,ds);wageA+=r.wage;otA+=r.ot;alA+=r.allow;hA+=r.hours;baseA+=r.base;daysA+=r.worked;logged++;if(LOSE.includes(e.s))lost=true}
     else if(hm[ds]){if(set.paidHoliday){wageE+=set.wage;baseE+=set.wage}}
     else if((set.satOff||[]).includes(ds)){}
@@ -429,7 +430,7 @@ function ptCycle(S,k,todayStr,f){
   const gross=wageA+wageE+otA+otE+alA+alE+dil;
   const sso=Math.min(set.ssoCap,(baseA+baseE)*set.ssoRate/100);
   return {key:k,src:logged?(daysE<0.01&&wageE===0?'actual':'mixed'):'forecast',wage:wageA+wageE,ot:otA+otE,otActual:otA,otExp:otE,allow:alA+alE,dil,lost,gross,sso,net:gross-sso,
-    hours:hA,hoursExp:hE,days:daysA,daysExp:daysE,wageA,alA,logged}}
+    hours:hA,hoursExp:hE,days:daysA,daysExp:daysE,wageA,alA,logged,ended:closed}}
 function ptYear(S,y,todayStr,scn){const f=SCN[scn||'mid'];const rows=yearKeys('partner',y).map(k=>ptCycle(S,k,todayStr,f));
   const sum=fn=>rows.reduce((a,r)=>a+fn(r),0);
   return {rows,gross:sum(r=>r.gross),wage:sum(r=>r.wage),ot:sum(r=>r.ot),allow:sum(r=>r.allow+r.dil),sso:sum(r=>r.sso),net:sum(r=>r.net),hours:sum(r=>r.hours+r.hoursExp),
@@ -455,20 +456,20 @@ function parseAttendance(text,shiftEnd){
 function meHrs(S,k,f){const c=S.cycles[k]||{},sal=salaryFor(S,k),h=sal/240;const o={a:{},e:{},b:{},hol:0,known:true,logged:false};
   const add=(t,m,hh)=>{if(!hh)return;o[t][m]=(o[t][m]||0)+hh;if(t==='a')o.b[m]=(o.b[m]||0)+hh*h*m};
   if(c.actual&&c.actual.otDays!=null){const a=c.actual;add('a',1,(a.holDays||0)*8);add('a',1.5,a.otHours||0);add('a',3,a.h3||0);o.hol=a.holDays||0;o.logged=true;return o}
-  const st=meStats(S,k);const lk=Object.keys(c.days||{}).sort();const last=lk[lk.length-1]||'';const slip=!!(c.slip&&c.slip.gross);
+  const st=meStats(S,k);const lk=Object.keys(c.days||{}).sort();const last=lk[lk.length-1]||'';const slip=!!(c.slip&&c.slip.gross);const closed=lk.length>0&&datesIn(S,k).slice(-1)[0]<(typeof TODAY!=='undefined'?TODAY:'9999-12-31');
   if(slip&&!lk.length){o.known=false;return o}
   for(const ds of datesIn(S,k)){const e=c.days&&c.days[ds];
     if(e){o.logged=true;if(e.s==='work')add('a',1.5,+e.ot||0);else if(e.s==='hol'){add('a',1,8);add('a',3,+e.ot||0);o.hol++}}
-    else if(slip||(ds<=last&&isOffDay(S,'me',ds))){}
+    else if(slip||closed||(ds<=last&&isOffDay(S,'me',ds))){}
     else if(isOffDay(S,'me',ds)){const p=st.pHol*f;add('e',1,p*8);add('e',3,p*st.avgH3)}
     else add('e',1.5,Math.min(1,st.pOt*f)*st.avgOt)}
   return o}
 function ptHrs(S,k,f){const c=S.cycles[k]||{},set=cfg(S,'partner'),h=set.wage/8,st=ptStats(S,k),hm=holMap(S,'partner');const o={a:{},e:{},b:{},hol:0,known:true,logged:false};
   const add=(t,m,hh,rate)=>{if(!hh)return;o[t][m]=(o[t][m]||0)+hh;if(t==='a')o.b[m]=(o.b[m]||0)+hh*rate};
-  const lk=Object.keys(c.days||{}).sort();const last=lk[lk.length-1]||'';
+  const lk=Object.keys(c.days||{}).sort();const last=lk[lk.length-1]||'';const closed=lk.length>0&&datesIn(S,k).slice(-1)[0]<(typeof TODAY!=='undefined'?TODAY:'9999-12-31');
   for(const ds of datesIn(S,k)){const e=c.days&&c.days[ds];
     if(e){o.logged=true;if(e.s==='work')add('a',set.ot15,+e.ot||0,h*set.ot15);else if(e.s==='hol'){add('a',set.holMult,8,h*set.holMult);add('a',set.ot3,+e.ot||0,h*set.ot3);o.hol++}}
-    else if(hm[ds]||(set.satOff||[]).includes(ds)||(ds<=last&&st.p[parseD(ds).getDay()]<0.5)){}
+    else if(hm[ds]||closed||(set.satOff||[]).includes(ds)||(ds<=last&&st.p[parseD(ds).getDay()]<0.5)){}
     else add('e',set.ot15,st.p[parseD(ds).getDay()]*st.avgOt*f)}
   return o}
 // CALC-END
@@ -616,10 +617,10 @@ function todayCard(p){
   <div class="tiny muted">แตะครั้งเดียวบันทึกเลย · แตะวันอื่นในปฏิทินเพื่อแก้ย้อนหลัง</div></section>`}
 function renderCal(){const p=S.person,k=selKey(p);let chips,heroAmt;
   if(p==='me'){const Y=meYear(S,YEAR,TODAY,S.scenario);const r=Y.rows.find(x=>x.key===k)||meYear(S,splitKey(k).y,TODAY,S.scenario).rows.find(x=>x.key===k);
-    const done=r.src==='slip'||r.src==='file';heroAmt=[done?'รายได้รอบนี้':'คาดรอบนี้',r.gross];const hh=meHrs(S,k,SCN[S.scenario]);
+    const done=r.src==='slip'||r.src==='file';heroAmt=[done||r.ended?'รายได้รอบนี้':'คาดรอบนี้',r.gross];const hh=meHrs(S,k,SCN[S.scenario]);
     chips=`<div class="kc"><span>${done?'OT รอบนี้':'OT ติกแล้ว'}</span><b>${B(done?r.otPay:r.otActual)}</b></div><div class="kc"><span>ชั่วโมง OT</span><b>${hh.known?hrs(sumv(hh.a))+' ชม.':'–'}</b></div><div class="kc ac"><span>ทั้งปี (คาด)</span><b>${kB(Y.gross)}</b></div>`}
   else{const Y=ptYear(S,YEAR,TODAY,S.scenario);const r=ptCycle(S,k,TODAY,SCN[S.scenario]);
-    heroAmt=[r.src==='actual'?'รายได้รอบนี้':'คาดรอบนี้',r.gross];chips=`<div class="kc"><span>ชั่วโมง OT</span><b>${hrs(sumv(ptHrs(S,k,SCN[S.scenario]).a))} ชม.</b></div><div class="kc"><span>เบี้ยขยัน</span><b class="${r.dil?'good':'badc'}">${r.dil?'ได้ '+B(r.dil):'หลุด'}</b></div><div class="kc ac"><span>ทั้งปี (คาด)</span><b>${kB(Y.gross)}</b></div>`}
+    heroAmt=[r.src==='actual'||r.ended?'รายได้รอบนี้':'คาดรอบนี้',r.gross];chips=`<div class="kc"><span>ชั่วโมง OT</span><b>${hrs(sumv(ptHrs(S,k,SCN[S.scenario]).a))} ชม.</b></div><div class="kc"><span>เบี้ยขยัน</span><b class="${r.dil?'good':'badc'}">${r.dil?'ได้ '+B(r.dil):'หลุด'}</b></div><div class="kc ac"><span>ทั้งปี (คาด)</span><b>${kB(Y.gross)}</b></div>`}
   return `${heroHead(p,k,heroAmt)}${banner()}<div class="chips">${chips}</div>${calGrid(p,k)}${todayCard(p)}`}
 
 /* ---------- day sheet ---------- */
