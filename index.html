@@ -324,7 +324,7 @@ const DEF_HOL=[['2026-10-13','วันนวมินทรมหาราช']
 const DEF={
   me:{salaryFrom:[{ym:'2026-01',v:23045},{ym:'2026-04',v:24660}],cycleStart:16,travel:500,lunch:30,otMeal:30,theme:'lens',
       pfRate:15,sso:875,loan:390,otherDeduct:0,extraTaxable:7000,taxAllowance:0,holidays:DEF_HOL,expenses:[],satWork:[]},
-  partner:{theme:'sakura',wage:400,cycleStart:21,ot15:1.5,ot3:3,travel:25,meal:35,skill:45,diligence:300,loseOn:['sick'],ssoRate:5,ssoCap:875,
+  partner:{theme:'sakura',wage:400,cycleStart:21,ot15:1.5,ot3:3,travel:25,meal:35,skill:45,skillFrom:[{d:'2026-11-21',v:60}],diligence:300,loseOn:['sick'],ssoRate:5,ssoCap:875,
       holMult:2,paidHoliday:true,holidays:DEF_HOL,satOff:[]}
 };
 const SCN={low:0.85,mid:1,high:1.1};
@@ -400,7 +400,8 @@ function meYear(S,y,todayStr,scn){
 
 /* ---------- partner ---------- */
 const LOSE=['sick','leave'];
-function ptDay(S,e,ds){const c=cfg(S,'partner'),h=c.wage/8,al=c.travel+c.meal+c.skill;const z={wage:0,ot:0,allow:0,hours:0,worked:0,base:0};
+function skillFor(c,ds){let v=+c.skill||0;for(const x of (c.skillFrom||[]).slice().sort((a,b)=>a.d<b.d?-1:1))if(ds&&x.d<=ds)v=+x.v;return v}
+function ptDay(S,e,ds){const c=cfg(S,'partner'),h=c.wage/8,al=c.travel+c.meal+skillFor(c,ds);const z={wage:0,ot:0,allow:0,hours:0,worked:0,base:0};
   if(!e)return null;
   if(e.s==='work'){const o=+e.ot||0;return {wage:c.wage,ot:o*h*c.ot15,allow:al,hours:o,worked:1,base:c.wage}}
   if(e.s==='hol'){const o=+e.ot||0;return {wage:c.wage*c.holMult,ot:o*h*c.ot3,allow:al,hours:o,worked:1,base:c.wage*c.holMult}}
@@ -425,7 +426,7 @@ function ptCycle(S,k,todayStr,f){
     if(e){const r=ptDay(S,e,ds);wageA+=r.wage;otA+=r.ot;alA+=r.allow;hA+=r.hours;baseA+=r.base;daysA+=r.worked;logged++;if(LOSE.includes(e.s))lost=true}
     else if(hm[ds]){if(set.paidHoliday){wageE+=set.wage;baseE+=set.wage}}
     else if((set.satOff||[]).includes(ds)){}
-    else{const p=st.p[parseD(ds).getDay()];wageE+=p*set.wage;baseE+=p*set.wage;alE+=p*al;otE+=p*st.avgOt*h*set.ot15*f;hE+=p*st.avgOt*f;daysE+=p}}
+    else{const p=st.p[parseD(ds).getDay()];wageE+=p*set.wage;baseE+=p*set.wage;alE+=p*(set.travel+set.meal+skillFor(set,ds));otE+=p*st.avgOt*h*set.ot15*f;hE+=p*st.avgOt*f;daysE+=p}}
   let dil=lost?0:set.diligence;if(c.diligence==='yes')dil=set.diligence;if(c.diligence==='no')dil=0;
   const gross=wageA+wageE+otA+otE+alA+alE+dil;
   const sso=Math.min(set.ssoCap,(baseA+baseE)*set.ssoRate/100);
