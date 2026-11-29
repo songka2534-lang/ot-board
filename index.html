@@ -75,6 +75,7 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .b.x{background:var(--bad-soft);color:var(--bad)}
 .b.g{background:var(--good-soft);color:var(--good)}
 .note.goodn{background:var(--good-soft);color:var(--good);border-color:transparent}
+.b.hw{background:transparent;color:var(--ac-ink);font-size:9px;line-height:1;padding:0;font-weight:600}
 .b.hn{background:transparent;color:var(--hol);font-weight:500;font-size:10px}
 .b.pm{display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:0}.b.pm em{font-style:normal;font-size:11px;font-weight:700;color:var(--good)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--muted)}
@@ -331,7 +332,8 @@ const DEF={
 const SCN={low:0.85,mid:1,high:1.1};
 
 function cfg(S,p){return Object.assign({},DEF[p],S.settings[p]||{})}
-function holMap(S,p){const m={};for(const h of (cfg(S,p).holidays||[]))m[h[0]]=h[1]||'วันหยุด';return m}
+function holRaw(S,p){const m={};for(const h of (cfg(S,p).holidays||[]))m[h[0]]=h[1]||'วันหยุด';return m}
+function holMap(S,p){const m=holRaw(S,p);for(const d of (cfg(S,p).holWork||[]))delete m[d];return m}
 function keyOf(p,y,m){return `${p}-${y}-${pad(m)}`}
 function splitKey(k){const a=k.split('-');return {p:a[0],y:+a[1],m:+a[2]}}
 function cycleRange(S,k){const {p,y,m}=splitKey(k);const cs=cfg(S,p).cycleStart;return {start:new Date(y,m-2,cs),end:new Date(y,m-1,cs-1)}}
@@ -583,6 +585,7 @@ function calGrid(p,k){
   const lk=Object.keys(c.days||{}).sort();const last=lk[lk.length-1]||'';
   let h='';
   for(let i=0;i<lead;i++){const d=addDays(first,i-lead);h+=`<div class="cell blank" aria-hidden="true"><span class="n">${d.getDate()}</span></div>`}
+  const hraw=holRaw(S,p);
   for(const x of ds){const d=parseD(x);const off=isOffDay(S,p,x);const e=c.days&&c.days[x];const hn=hm[x];
     let cls='cell',badge='';
     if(hn)cls+=' hd';else if(off)cls+=' off';else if(p==='me'&&d.getDay()===6)cls+=' satw';
@@ -598,6 +601,7 @@ function calGrid(p,k){
       if(p==='me'){const ex=meExpected(S,x,salaryFor(S,k),st,1);if(ex.likely==='hol')badge='<span class="b f">1×?</span>';else if(typeof ex.likely==='number')badge=`<span class="b f">${hrs(ex.likely)}</span>`}
       else{const pw=(off&&d.getDay()===6)?0:st.p[d.getDay()];if(pw>=0.5)badge=`<span class="b f">${st.avgOt>=0.5?hrs(st.avgOt):'มา'}</span>`}}
     if(!badge&&p==='me'&&cls.includes(' satw'))badge='<span class="b sat">ส.ทำงาน</span>';
+    if(!hn&&hraw[x])badge='<span class="b hw">ทำงานปกติ</span>'+badge;
     if(x===TODAY)cls+=' today';
     const mo=d.getDate()===1||x===ds[0];
     h+=`<button type="button" class="${cls}" data-act="open" data-d="${x}" aria-label="${thDate(x)}${e?' · '+entryText(p,e):''}"><span class="n${mo?' mo':''}">${mo?d.getDate()+' '+TH_M[d.getMonth()]:d.getDate()}</span>${badge}</button>`}
@@ -662,7 +666,7 @@ function sheetHTML(){if(!S.sheet)return '';if(S.sheet.ex)return exSheetHTML();co
       res+=`<div class="total"><span>ได้วันนั้น</span><span class="big">${B(r.wage+r.ot+r.allow,2)}</span></div>`}}
   return `<div class="scrim" data-act="close"></div><div class="sheet ${PCLS(p)}" role="dialog" aria-modal="true" aria-label="${thDate(ds)}"><div class="in"><div class="grab"></div>
   <div class="row" style="align-items:center"><div><b style="font-size:20px">${thDate(ds)}</b><div class="tiny muted">${p==='me'?'ของสง':'ของตา'} · ${hn?esc(hn):off?'วันหยุด':'วันทำงาน'}</div></div><button class="x" type="button" data-act="close" aria-label="ปิด" id="sheetclose">✕</button></div>
-  ${satSeg}${seg}${hn&&(p==='partner'&&cfg(S,'partner').paidHoliday)&&(!e||e.s==='off')?`<div class="note goodn"><b>วันหยุดได้เงิน</b> · ไม่ต้องติก แอปนับให้เอง · เบี้ยขยันไม่หลุด</div>${e?'':`<div class="calc"><div class="line"><span>ค่าแรงวันหยุด</span><span>${B(cfg(S,'partner').wage,2)}</span></div><div class="line"><span>เบี้ยรายวัน (ไม่ได้มา)</span><span>฿0</span></div><div class="total"><span>ได้วันนี้</span><span class="big">${B(cfg(S,'partner').wage,2)}</span></div></div><div class="tiny muted">ถ้ามาทำงาน เลือก “มาวันหยุด” → ค่าแรง ${cfg(S,'partner').holMult}× ${B(cfg(S,'partner').wage*cfg(S,'partner').holMult)} + เบี้ยรายวัน</div>`}`:''}${body}${e?`<div class="calc">${res}</div><div class="row"><span class="good small" style="font-weight:600">✓ บันทึกแล้ว</span><button class="btn link" type="button" data-act="clear">ล้างวันนี้</button></div>`:'<div class="tiny muted">แตะจำนวนชั่วโมงแล้วบันทึกทันที</div>'}</div></div>`}
+  ${holRaw(S,p)[ds]?`<div class="small" style="color:var(--fg2)">บริษัทของ${p==='me'?'สง':'ตา'}วันนี้ (${esc(holRaw(S,p)[ds])})</div><div class="seg" role="group" aria-label="วันหยุดบริษัท" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button type="button" data-act="holwork" data-v="off" aria-pressed="${!!hn}">หยุด${p==='partner'&&cfg(S,'partner').paidHoliday?' (ได้เงิน)':''}</button><button type="button" data-act="holwork" data-v="work" aria-pressed="${!hn}">ทำงานปกติ</button></div>${!hn?`<div class="note">${p==='me'?'สง':'ตา'}ทำงานปกติวันนี้ · ของ${p==='me'?'ตา':'สง'}ไม่เปลี่ยน</div>`:''}`:''}${satSeg}${seg}${hn&&(p==='partner'&&cfg(S,'partner').paidHoliday)&&(!e||e.s==='off')?`<div class="note goodn"><b>วันหยุดได้เงิน</b> · ไม่ต้องติก แอปนับให้เอง · เบี้ยขยันไม่หลุด</div>${e?'':`<div class="calc"><div class="line"><span>ค่าแรงวันหยุด</span><span>${B(cfg(S,'partner').wage,2)}</span></div><div class="line"><span>เบี้ยรายวัน (ไม่ได้มา)</span><span>฿0</span></div><div class="total"><span>ได้วันนี้</span><span class="big">${B(cfg(S,'partner').wage,2)}</span></div></div><div class="tiny muted">ถ้ามาทำงาน เลือก “มาวันหยุด” → ค่าแรง ${cfg(S,'partner').holMult}× ${B(cfg(S,'partner').wage*cfg(S,'partner').holMult)} + เบี้ยรายวัน</div>`}`:''}${body}${e?`<div class="calc">${res}</div><div class="row"><span class="good small" style="font-weight:600">✓ บันทึกแล้ว</span><button class="btn link" type="button" data-act="clear">ล้างวันนี้</button></div>`:'<div class="tiny muted">แตะจำนวนชั่วโมงแล้วบันทึกทันที</div>'}</div></div>`}
 
 /* ---------- summary tab ---------- */
 function renderSum(){
@@ -1098,6 +1102,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-ac
     toast(`บันทึก ${thDate(ds)} · ${entryText(p,e)}`);if(p==='partner'&&LOSE.includes(s))toast(`บันทึก${s==='sick'?'ลาป่วย':'ลากิจ'}แล้ว เบี้ยขยันรอบนี้หลุด`);break}
   case 'mode':S.mode[p+S.sheet.d]=t.dataset.v;render();break;
   case 'satboth':S.satBoth=t.checked;break;
+  case 'holwork':{const ds=S.sheet.d,w=t.dataset.v==='work';const cur=(cfg(S,p).holWork||[]).filter(x=>x!==ds);if(w)cur.push(ds);delete S.mode[p+ds];await saveSettings(p,{holWork:cur.sort()},true);toast(`${thDate(ds)} ของ${p==='me'?'สง':'ตา'}เป็น${w?'วันทำงานปกติ':'วันหยุด'}แล้ว`);break}
   case 'satset':{const ds=S.sheet.d,w=t.dataset.v==='work';await setSat(p,ds,w,!!S.satBoth,true);toast(`${thDate(ds)} เป็นเสาร์${w?'ทำงาน':'หยุด'}แล้ว${S.satBoth?' (ทั้งสองคน)':''}`);break}
   case 'satadd':{const v=((document.getElementById('sat-add')||{}).value||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){toast('เลือกวันที่ก่อน');break}if(parseD(v).getDay()!==6){toast('วันที่นี้ไม่ใช่วันเสาร์');break}await setSat(p,v,p==='me',false,false);toast('เพิ่มแล้ว');break}
   case 'satdel':await setSat(p,t.dataset.d,p!=='me',false,false);toast('ลบแล้ว');break;
