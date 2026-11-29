@@ -655,7 +655,7 @@ function sheetHTML(){if(!S.sheet)return '';if(S.sheet.ex)return exSheetHTML();co
       else if(e.s==='hol')res=`<div class="line"><span>มาวันหยุด 1 วัน × 1</span><span>${B(sal/30,2)}</span></div><div class="line"><span>OT ${hrs(+e.ot||0)} ชม. × ${B(h*3,2)}</span><span>${B((+e.ot||0)*h*3,2)}</span></div>${r.meal?`<div class="line"><span>ค่าอาหาร OT</span><span>${B(r.meal,2)}</span></div>`:''}`;
       res+=`<div class="total"><span>ได้วันนั้น</span><span class="big">${B(r.otPay+r.meal,2)}</span></div>`}
     else{const r=ptDay(S,e,ds);const c=cfg(S,'partner');
-      if(r.worked)res=`<div class="line"><span>ค่าแรง${e.s==='hol'?' (วันหยุด '+c.holMult+'×)':''}</span><span>${B(r.wage)}</span></div><div class="line"><span>OT ${hrs(r.hours)} ชม.</span><span>${B(r.ot,2)}</span></div><div class="line"><span>รถ ${c.travel} · อาหาร ${c.meal} · ทักษะ ${c.skill}</span><span>${B(r.allow)}</span></div>`;
+      if(r.worked)res=`<div class="line"><span>ค่าแรง${e.s==='hol'?' (วันหยุด '+c.holMult+'×)':''}</span><span>${B(r.wage)}</span></div><div class="line"><span>OT ${hrs(r.hours)} ชม.</span><span>${B(r.ot,2)}</span></div><div class="line"><span>รถ ${c.travel} · อาหาร ${c.meal} · ทักษะ ${skillFor(c,ds)}</span><span>${B(r.allow)}</span></div>`;
       else if(r.wage)res=`<div class="line"><span>${e.s==='vac'?'ลาพักร้อน ได้ค่าแรง':e.s==='sick'?'ลาป่วย ได้ค่าแรง':'วันหยุดประเพณี ได้ค่าแรง'}</span><span>${B(r.wage)}</span></div>`;
       res+=`<div class="total"><span>ได้วันนั้น</span><span class="big">${B(r.wage+r.ot+r.allow,2)}</span></div>`}}
   return `<div class="scrim" data-act="close"></div><div class="sheet ${PCLS(p)}" role="dialog" aria-modal="true" aria-label="${thDate(ds)}"><div class="in"><div class="grab"></div>
@@ -1054,7 +1054,7 @@ function renderSet(){const p=S.person;const N=(id,l,v,st='1')=>`<label class="fi
     <label class="field full">วันหยุด (ปี-เดือน-วัน ชื่อ) ใช้ร่วมกันสองคน<textarea id="ms-hol" rows="6">${esc(holTxt)}</textarea></label></div>
     <button class="btn" type="button" data-act="mesave">บันทึก</button></section>`}
   else{const s=cfg(S,'partner');
-    f=`<section class="card"><h2>สูตรของตา</h2><div class="fields">${N('ps-w','ค่าแรง/วัน',s.wage)}${N('ps-cs','ตัดรอบทุกวันที่',s.cycleStart-1)}${N('ps-tr','ค่ารถ/วัน',s.travel)}${N('ps-me','ค่าอาหาร/วัน',s.meal)}${N('ps-sk','ค่าทักษะ/วัน',s.skill)}
+    f=`<section class="card"><h2>สูตรของตา</h2><div class="fields">${N('ps-w','ค่าแรง/วัน',s.wage)}${N('ps-cs','ตัดรอบทุกวันที่',s.cycleStart-1)}${N('ps-tr','ค่ารถ/วัน',s.travel)}${N('ps-me','ค่าอาหาร/วัน',s.meal)}${N('ps-sk','ค่าทักษะ/วัน ก่อน 21 พ.ย. 69 (ตั้งแต่ 21 พ.ย. = 60)',s.skill)}
     ${N('ps-dil','เบี้ยขยัน/รอบ',s.diligence)}${N('ps-hm','ค่าแรงวันหยุด (เท่า)',s.holMult,'0.5')}${N('ps-sso','ประกันสังคม %',s.ssoRate,'0.5')}</div>
     <div class="tiny muted">ลาป่วยได้ค่าแรงแต่เบี้ยขยันหลุด · ลากิจไม่ได้ค่าแรงและเบี้ยขยันหลุด · ลาพักร้อนไม่หลุด (ได้ค่าแรงปกติ)</div>
     <label class="small" style="display:flex;gap:10px;align-items:center;min-height:44px"><input id="ps-ph" type="checkbox" ${s.paidHoliday?'checked':''}> วันหยุดประเพณีได้ค่าแรง</label>
