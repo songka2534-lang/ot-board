@@ -76,6 +76,7 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .b.g{background:var(--good-soft);color:var(--good)}
 .note.goodn{background:var(--good-soft);color:var(--good);border-color:transparent}
 .b.hn{background:transparent;color:var(--hol);font-weight:500;font-size:10px}
+.b.pm{display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:0}.b.pm em{font-style:normal;font-size:11px;font-weight:700;color:var(--good)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--muted)}
 .legend span{display:flex;align-items:center;gap:4px}
 .sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
@@ -590,8 +591,9 @@ function calGrid(p,k){
         else if(e.s==='hol'){cls=cls.replace(' off','')+(hn?'':' hd');badge=`<span class="b h">1×${+e.ot>0?'+'+hrs(+e.ot):''}</span>`}
         else badge='<span class="b z">ลา</span>'}
       else{if(e.s==='work'||e.s==='hol'){cls=cls.replace(' off','')+' wk';badge=+e.ot>0?`<span class="b">${hrs(+e.ot)}</span>`:'<span class="b t">มา</span>';if(e.s==='hol')badge=`<span class="b h">หยุด${+e.ot>0?'+'+hrs(+e.ot):''}</span>`}
+        else if(e.s==='off'&&hn&&(p==='partner'&&cfg(S,'partner').paidHoliday))badge=`<span class="b hn pm">หยุด<em>${B(cfg(S,'partner').wage)}</em></span>`;
         else if(e.s==='sick')badge='<span class="b x">ป่วย</span>';else if(e.s==='leave')badge='<span class="b x">กิจ</span>';else if(e.s==='vac')badge='<span class="b g">พักร้อน</span>';else badge=''}
-    }else if(hn)badge='<span class="b hn">หยุด</span>';
+    }else if(hn)badge=(p==='partner'&&cfg(S,'partner').paidHoliday)?`<span class="b hn pm">หยุด<em>${B(cfg(S,'partner').wage)}</em></span>`:'<span class="b hn">หยุด</span>';
     else if(!hasActual&&!(x<=last&&off)){
       if(p==='me'){const ex=meExpected(S,x,salaryFor(S,k),st,1);if(ex.likely==='hol')badge='<span class="b f">1×?</span>';else if(typeof ex.likely==='number')badge=`<span class="b f">${hrs(ex.likely)}</span>`}
       else{const pw=(off&&d.getDay()===6)?0:st.p[d.getDay()];if(pw>=0.5)badge=`<span class="b f">${st.avgOt>=0.5?hrs(st.avgOt):'มา'}</span>`}}
@@ -660,7 +662,7 @@ function sheetHTML(){if(!S.sheet)return '';if(S.sheet.ex)return exSheetHTML();co
       res+=`<div class="total"><span>ได้วันนั้น</span><span class="big">${B(r.wage+r.ot+r.allow,2)}</span></div>`}}
   return `<div class="scrim" data-act="close"></div><div class="sheet ${PCLS(p)}" role="dialog" aria-modal="true" aria-label="${thDate(ds)}"><div class="in"><div class="grab"></div>
   <div class="row" style="align-items:center"><div><b style="font-size:20px">${thDate(ds)}</b><div class="tiny muted">${p==='me'?'ของสง':'ของตา'} · ${hn?esc(hn):off?'วันหยุด':'วันทำงาน'}</div></div><button class="x" type="button" data-act="close" aria-label="ปิด" id="sheetclose">✕</button></div>
-  ${satSeg}${seg}${body}${e?`<div class="calc">${res}</div><div class="row"><span class="good small" style="font-weight:600">✓ บันทึกแล้ว</span><button class="btn link" type="button" data-act="clear">ล้างวันนี้</button></div>`:'<div class="tiny muted">แตะจำนวนชั่วโมงแล้วบันทึกทันที</div>'}</div></div>`}
+  ${satSeg}${seg}${hn&&(p==='partner'&&cfg(S,'partner').paidHoliday)&&(!e||e.s==='off')?`<div class="note goodn"><b>วันหยุดได้เงิน</b> · ไม่ต้องติก แอปนับให้เอง · เบี้ยขยันไม่หลุด</div>${e?'':`<div class="calc"><div class="line"><span>ค่าแรงวันหยุด</span><span>${B(cfg(S,'partner').wage,2)}</span></div><div class="line"><span>เบี้ยรายวัน (ไม่ได้มา)</span><span>฿0</span></div><div class="total"><span>ได้วันนี้</span><span class="big">${B(cfg(S,'partner').wage,2)}</span></div></div><div class="tiny muted">ถ้ามาทำงาน เลือก “มาวันหยุด” → ค่าแรง ${cfg(S,'partner').holMult}× ${B(cfg(S,'partner').wage*cfg(S,'partner').holMult)} + เบี้ยรายวัน</div>`}`:''}${body}${e?`<div class="calc">${res}</div><div class="row"><span class="good small" style="font-weight:600">✓ บันทึกแล้ว</span><button class="btn link" type="button" data-act="clear">ล้างวันนี้</button></div>`:'<div class="tiny muted">แตะจำนวนชั่วโมงแล้วบันทึกทันที</div>'}</div></div>`}
 
 /* ---------- summary tab ---------- */
 function renderSum(){
